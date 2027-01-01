@@ -21,3 +21,9 @@ jobs:
         with: { node-version: 24 }
       - run: npm ci
       - run: npm run lint && npm test && npm run build
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t clear-haul .
+      - run: docker run -d -p 8000:8000 clear-haul && sleep 5 && curl -fsS localhost:8000/ | grep -q "Clear Haul"
