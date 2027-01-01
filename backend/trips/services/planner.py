@@ -1,5 +1,6 @@
 """Turns a trip request into scored routes and one recommendation."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -50,22 +51,42 @@ class ScoredRoute:
     def worst_risk(self) -> Risk:
         return max(checkpoint.assessment.risk for checkpoint in self.checkpoints)
 
-    @property
-    def rank(self) -> tuple[int, int, int, float, float]:
-        """The brief's order of preference, smallest is best.
 
-        No Travel miles come first because those roads are not an option at all.
-        Miles are rounded to whole miles and risk to 0.1, so a difference nobody
-        would notice can't outweigh a much shorter drive.
-        """
-        miles = self.miles_by_risk
-        return (
-            round(miles[Risk.NO_TRAVEL]),
-            round(miles[Risk.SEVERE]),
-            round(miles[Risk.HIGH]),
-            round(self.average_risk, 1),
-            self.route.duration,
-        )
+@dataclass(frozen=True)
+class Preference:
+    """One rule for choosing a route: less is better, and close enough is equal."""
+
+    label: str
+    value: Callable[[ScoredRoute], float]
+    close_enough: float
+
+
+# The brief's order. No Travel comes first because those roads are not an option.
+# Without "close enough", 0.02 less average risk would be worth hours of driving.
+PREFERENCES = [
+    Preference("No Travel miles", lambda o: o.miles_by_risk[Risk.NO_TRAVEL], 1),
+    Preference("Severe miles", lambda o: o.miles_by_risk[Risk.SEVERE], 1),
+    Preference("High miles", lambda o: o.miles_by_risk[Risk.HIGH], 1),
+    Preference("average risk", lambda o: o.average_risk, 0.1),
+]
+
+
+def rank(options: list[ScoredRoute]) -> list[ScoredRoute]:
+    """Best first. Each rule only judges the routes that passed the one before."""
+    remaining, ranked = list(options), []
+    while remaining:
+        passed = remaining
+        for preference in PREFERENCES:
+            passed = [o for o in passed if not _loses(preference, o, passed)]
+        best = min(passed, key=lambda option: option.route.duration)
+        ranked.append(best)
+        remaining = [option for option in remaining if option is not best]
+    return ranked
+
+
+def _loses(preference: Preference, option: ScoredRoute, rivals: list[ScoredRoute]) -> bool:
+    least = min(preference.value(rival) for rival in rivals)
+    return preference.value(option) > least + preference.close_enough
 
 
 @dataclass(frozen=True)
@@ -126,8 +147,7 @@ def plan_trip(
                 )
             )
         scored.append(ScoredRoute(route, checkpoints))
-    scored.sort(key=lambda option: option.rank)
-    return Plan(departure, scored, cell)
+    return Plan(departure, rank(scored), cell)
 
 
 def _check_departure(departure: datetime, now: datetime) -> None:
@@ -155,44 +175,40 @@ def miles_covered(miles: list[float]) -> list[float]:
 
 
 def explain(options: list[ScoredRoute], labels: list[str]) -> str:
-    """Say why the first route won, using the rule that actually decided it."""
+    """Say why the first route won, in terms of the rule that decided it."""
+    names = dict(zip(map(id, options), labels, strict=True))
     best, name = options[0], labels[0]
     blocked = best.miles_by_risk[Risk.NO_TRAVEL]
     if blocked:
         return (
-            f"Every route crosses No Travel conditions. Route {name} crosses the least, "
-            f"{_miles(blocked)}. Wait for a later departure if you can."
+            f"Every route crosses No Travel conditions. Route {name} is the least exposed, "
+            f"with {_miles(blocked)}. Wait for a later departure if you can."
         )
     if len(options) == 1:
         return f"Route {name} is the only practical route between these places."
 
-    other, other_name = options[1], labels[1]
-    ours, theirs = best.rank, other.rank
-    decided = next(
-        (i for i, pair in enumerate(zip(ours, theirs, strict=True)) if len({*pair}) > 1), 4
-    )
-    if decided == 0:
-        reason = f"Route {name} has no No Travel miles. Route {other_name} has {_miles(theirs[0])}."
-    elif decided in (1, 2):
-        level = "Severe" if decided == 1 else "High"
-        reason = (
-            f"Route {name} has the fewest {level} miles: {ours[decided]}, "
-            f"against {theirs[decided]} on Route {other_name}."
-        )
-    elif decided == 3:
-        reason = (
-            f"Route {name} has the lowest average risk: {ours[3]:.1f} out of 4, "
-            f"against {theirs[3]:.1f} on Route {other_name}."
-        )
-    else:
-        reason = f"Weather risk is equal on Routes {name} and {other_name}, so the faster one wins."
+    fastest = min(options, key=lambda option: option.route.duration)
+    # A driver wants to know why not the fastest, or else why not the runner-up.
+    other = options[1] if best is fastest else fastest
+    decisive = next((p for p in PREFERENCES if _loses(p, other, [best, other])), None)
+    extra = best.route.duration - fastest.route.duration
+    if decisive is None:
+        reason = f"Weather risk is about equal on Routes {name} and {names[id(other)]}"
+        if best is fastest:
+            return f"{reason}, so the faster one wins."
+        return f"{reason}. Route {name} has the better overall balance."
 
-    extra = best.route.duration - min(option.route.duration for option in options)
-    if extra >= 60:
-        reason += f" It takes {_duration(extra)} longer than the fastest route."
-    elif decided != 4:
-        reason += " It is also the fastest."
-    return reason
+    ours, theirs = decisive.value(best), decisive.value(other)
+    digits = 2 if decisive.label == "average risk" else 0
+    reason = (
+        f"Route {name} has lower average risk"
+        if decisive.label == "average risk"
+        else f"Route {name} has fewer {decisive.label}"
+    )
+    reason += f" than Route {names[id(other)]}: {ours:.{digits}f} against {theirs:.{digits}f}."
+    if best is fastest:
+        return f"{reason} It is also the fastest."
+    return f"{reason} It takes {_duration(extra)} longer than the fastest route."
 
 
 def _miles(value: float) -> str:

@@ -4,7 +4,14 @@ import pytest
 
 from trips.errors import TripError
 from trips.services import planner
-from trips.services.planner import Checkpoint, ScoredRoute, checkpoint_miles, explain, miles_covered
+from trips.services.planner import (
+    Checkpoint,
+    ScoredRoute,
+    checkpoint_miles,
+    explain,
+    miles_covered,
+    rank,
+)
 from trips.services.risk import Assessment, Risk, Weather
 from trips.services.routing import Step, build_route
 from trips.services.weather import Forecast
@@ -26,7 +33,7 @@ def option(hours=10.0, **miles):
 
 
 def best(*options):
-    return min(options, key=lambda o: o.rank)
+    return rank(list(options))[0]
 
 
 def test_checkpoints_include_start_every_interval_and_destination():
@@ -63,17 +70,29 @@ def test_no_travel_miles_rule_a_route_out_first():
 
 
 def test_a_tiny_risk_difference_does_not_cost_hours():
-    quick = option(hours=10, low=396, moderate=4)
-    slow = option(hours=15, low=400)
+    quick = option(hours=13, low=762, moderate=75)  # average risk 0.09
+    slow = option(hours=15, low=975, moderate=25)  # average risk 0.02
     assert best(slow, quick) is quick
 
 
-def test_reason_names_the_rule_that_decided():
-    a, b = option(hours=11, low=400), option(hours=10, low=350, severe=50)
-    assert explain([a, b], ["A", "B"]) == (
-        "Route A has the fewest Severe miles: 0, against 50 on Route B. "
+def test_every_route_is_ranked():
+    a = option(hours=12, low=400)
+    b = option(hours=10, low=380, high=20)
+    c = option(hours=9, low=350, severe=50)
+    assert rank([c, b, a]) == [a, b, c]
+
+
+def test_reason_compares_with_the_fastest_route():
+    a = option(hours=11, low=400)
+    b = option(hours=12, low=380, high=20)
+    c = option(hours=10, low=350, severe=50)
+    assert explain([a, b, c], ["A", "B", "C"]) == (
+        "Route A has fewer Severe miles than Route C: 0 against 50. "
         "It takes 1 h longer than the fastest route."
     )
+
+
+def test_reason_when_risk_is_equal_or_no_route_is_safe():
     tie = explain([option(hours=9, low=400), option(hours=10, low=400)], ["A", "B"])
     assert "the faster one wins" in tie
     stuck = option(low=100, no_travel=30)

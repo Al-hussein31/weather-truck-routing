@@ -51,6 +51,9 @@ STATIC_URL = "/static/"
 # The built React app is served from the site root.
 WHITENOISE_ROOT = FRONTEND_DIST if FRONTEND_DIST.is_dir() else None
 WHITENOISE_INDEX_FILE = True
+# Vite puts a hash in every asset name, so only the page itself is ever re-checked.
+WHITENOISE_MAX_AGE = 0
+WHITENOISE_IMMUTABLE_FILE_TEST = r"^/assets/.+-[\w-]{8}\.\w+$"
 
 LOGGING = {
     "version": 1,
