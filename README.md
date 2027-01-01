@@ -61,8 +61,9 @@ Tests: `uv run pytest` in `backend`, `npm test` in `frontend`. They never touch 
 
 ## Limits
 
-- Trips over 800 miles in a straight line use OSRM, which routes cars. The app tells the driver
-  when this happens. The public truck router doesn't accept trips that long.
+- Trips over 800 miles in a straight line use OSRM, which routes cars, because the public truck
+  router doesn't accept them. The same happens when the truck router has no answer. The app
+  tells the driver each time.
 - ETAs are driving time only. They don't include fuel stops or required rest breaks.
 - Open-Meteo allows 600 points a minute. Long trips with close checkpoints share forecasts
   between neighbours, at 0.1 degrees or a little coarser. If the limit is reached, the app waits and

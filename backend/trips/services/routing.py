@@ -1,8 +1,8 @@
 """Three distinct route options from public routing APIs.
 
 Valhalla is used first because it has a truck profile (speeds, weight, height).
-Its public server has a distance limit, so longer trips, and any Valhalla outage,
-use OSRM. One trip never mixes the two, because their travel times differ.
+Its public server has a distance limit, so longer trips, and any trip Valhalla
+can't answer, use OSRM. One trip never mixes the two, because their travel times differ.
 
 Both often return fewer than three routes. The gap is filled by routing through
 real highway points to either side of the direct line, and keeping only results
@@ -105,8 +105,9 @@ def _direct_routes(origin, destination, load_lb):
     if miles_between(origin, destination) <= VALHALLA_MAX_MI:
         try:
             return valhalla_routes, valhalla_routes(stops, load_lb)
-        except ServiceUnavailable as error:
-            logger.warning("Truck router is down, using OSRM: %s", error)
+        except TripError as error:
+            # Either an outage, or a road the map data wrongly closes to trucks.
+            logger.warning("No answer from the truck router, using OSRM: %s", error)
     return osrm_routes, osrm_routes(stops, load_lb)
 
 

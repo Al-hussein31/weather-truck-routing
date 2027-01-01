@@ -1,6 +1,6 @@
 import pytest
 
-from trips.errors import ServiceUnavailable
+from trips.errors import ServiceUnavailable, TripError
 from trips.services import routing
 from trips.services.geo import decode_polyline, miles_between, simplify
 from trips.services.routing import Route, Step, build_route, doubles_back, pick_distinct
@@ -73,9 +73,10 @@ def test_driving_out_and_back_is_detected():
     assert doubles_back(line(out + back))
 
 
-def test_osrm_takes_over_when_the_truck_router_is_down(monkeypatch):
+@pytest.mark.parametrize("error", [ServiceUnavailable("down"), TripError("no truck route")])
+def test_osrm_takes_over_when_the_truck_router_has_no_answer(monkeypatch, error):
     def down(*args):
-        raise ServiceUnavailable("down")
+        raise error
 
     car = [parallel(0, 3600), parallel(0.5, 3700), parallel(-0.5, 3800)]
     monkeypatch.setattr(routing, "valhalla_routes", down)
