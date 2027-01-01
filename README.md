@@ -65,9 +65,10 @@ Tests: `uv run pytest` in `backend`, `npm test` in `frontend`. They never touch 
   router doesn't accept them. The same happens when the truck router has no answer. The app
   tells the driver each time.
 - ETAs are driving time only. They don't include fuel stops or required rest breaks.
-- Open-Meteo allows 600 points a minute. Long trips with close checkpoints share forecasts
-  between neighbours, at 0.1 degrees or a little coarser. If the limit is reached, the app waits and
-  carries on by itself.
+- Open-Meteo allows 600 points a minute, 5,000 an hour and 10,000 a day, for non-commercial use.
+  A new trip can use up to 550. Repeating a trip within 30 minutes uses the saved forecast. Long trips with close checkpoints share forecasts
+  between neighbours, at 0.1 degrees or a little coarser. If the minute limit is reached, the app
+  waits and carries on by itself. At the hourly or daily limit, it says so.
 - The routing, weather and place services are free public servers. A business would run its own
   or pay for them. Each one is in its own small file, so changing it doesn't affect the rest.
 

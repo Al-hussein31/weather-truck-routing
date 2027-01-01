@@ -155,7 +155,10 @@ export default memo(function RouteMap(props: Props) {
       container: container.current!,
       style: STYLE,
       bounds: NORTH_AMERICA,
-      attributionControl: { compact: true },
+      attributionControl: {
+        compact: true,
+        customAttribution: '<a href="https://open-meteo.com/">Weather by Open-Meteo</a>',
+      },
       dragRotate: false,
       pitchWithRotate: false,
     })

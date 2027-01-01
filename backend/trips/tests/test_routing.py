@@ -25,7 +25,7 @@ def test_a_degree_of_latitude_is_about_69_miles():
 
 def test_simplify_keeps_corners_and_drops_straight_points():
     points = [(0, 0), (0, 1), (0, 2), (1, 2), (2, 2)]
-    assert simplify(points) == [(0, 0), (0, 2), (2, 2)]
+    assert [points[i] for i in simplify(points)] == [(0, 0), (0, 2), (2, 2)]
 
 
 def test_time_follows_each_step_not_one_average_speed():

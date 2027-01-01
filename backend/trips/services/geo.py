@@ -34,10 +34,13 @@ def decode_polyline(encoded: str, precision: int = 6) -> list[Point]:
     return points
 
 
-def simplify(points: list[Point], tolerance: float = 0.0008) -> list[Point]:
-    """Douglas-Peucker. Drops points the eye can't see, so the map stays quick."""
+def simplify(points: list[Point], tolerance: float = 0.0008) -> list[int]:
+    """Douglas-Peucker: the indexes of the points to keep.
+
+    It drops points the eye can't see, so the map stays quick.
+    """
     if len(points) < 3:
-        return points
+        return list(range(len(points)))
     keep = {0, len(points) - 1}
     stack = [(0, len(points) - 1)]
     while stack:
@@ -57,7 +60,7 @@ def simplify(points: list[Point], tolerance: float = 0.0008) -> list[Point]:
         if worst_at is not None:
             keep.add(worst_at)
             stack += [(first, worst_at), (worst_at, last)]
-    return [points[i] for i in sorted(keep)]
+    return sorted(keep)
 
 
 def offset_point(a: Point, b: Point, along: float, sideways: float) -> Point:

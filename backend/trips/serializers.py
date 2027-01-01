@@ -77,16 +77,15 @@ def plan_response(plan: planner.Plan, load_lb: float) -> dict:
 
 def _route(label: str, option: planner.ScoredRoute) -> dict:
     route = option.route
-    shape = simplify(route.points)
-    seconds = dict(zip(route.points, route.seconds, strict=True))
+    kept = simplify(route.points)
     miles = option.miles_by_risk
     return {
         "id": label,
         "name": route.name,
         "miles": round(route.length, 1),
         "seconds": round(route.duration),
-        "line": [[round(lng, 5), round(lat, 5)] for lat, lng in shape],
-        "line_seconds": [round(seconds[point]) for point in shape],
+        "line": [[round(lng, 5), round(lat, 5)] for lat, lng in (route.points[i] for i in kept)],
+        "line_seconds": [round(route.seconds[i]) for i in kept],
         "miles_by_risk": [round(miles[level], 1) for level in risk.Risk],
         "average_risk": round(option.average_risk, 2),
         "worst_risk": option.worst_risk,
@@ -124,6 +123,6 @@ def heatmap_response(grid: corridor.Grid, start, outlook) -> dict:
         "rows": grid.rows,
         "cells": [row * grid.columns + column for row, column in grid.cells],
         "wind": [[round(value, 1) for value in forecast.wind] for forecast in outlook],
-        "rain": [[round(value, 2) for value in forecast.rain] for forecast in outlook],
-        "snow": [[round(value, 2) for value in forecast.snow] for forecast in outlook],
+        "rain": [[round(value, 3) for value in forecast.rain] for forecast in outlook],
+        "snow": [[round(value, 3) for value in forecast.snow] for forecast in outlook],
     }

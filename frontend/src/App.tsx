@@ -78,8 +78,8 @@ export function App() {
             )}
             {!plan.truck_routing && (
               <p className="note">
-                These roads and times come from a car router, because the truck router doesn't cover
-                trips this long. Check bridge heights and truck restrictions before you go.
+                These roads and times come from a car router, because the truck router couldn't
+                answer for this trip. Check bridge heights and truck restrictions before you go.
               </p>
             )}
             <CheckpointTable route={selected} focus={focus} onFocus={setFocus} />
